@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import Image from "next/image";
-import { Send, Image as ImageIcon, Smile, MoreVertical, X, Users as UsersIcon } from "lucide-react";
+import { Send, Image as ImageIcon, Smile, MoreVertical, X, Users as UsersIcon, Phone, Video } from "lucide-react";
 import { TMessage } from "@/shared/types/common-type/message-type";
 import { TypeTransfer } from "@/shared/constants/type-transfer";
 import { TConversation } from "@/shared/types/common-type/conversation-type";
@@ -578,6 +578,31 @@ export default function ChatSection({ receiverUuid, conversationUuid }: ChatSect
     setShowEmojiPicker(!showEmojiPicker);
   };
 
+  const openCall = (mode: "voice" | "video") => {
+    const roomUuid = conversation?.conversationUuid || conversationUuid;
+    if (!roomUuid) {
+      toast.error({
+        title: "Không thể bắt đầu cuộc gọi",
+        description: "Vui lòng gửi tin nhắn để tạo cuộc trò chuyện trước.",
+      });
+      return;
+    }
+
+    if (socket && isConnected) {
+      socket.emit("call:start", {
+        conversationUuid: roomUuid,
+        roomName: roomUuid,
+        callType: mode,
+        callerUuid: authProvider.getUserUuid(),
+        callerName: authProvider.getUsername() || "Unknown User",
+        conversationTitle: conversation?.conversationTitle,
+      });
+    }
+
+    const callUrl = `/call/${encodeURIComponent(roomUuid)}?mode=${mode}`;
+    window.open(callUrl, "_blank", "noopener,noreferrer");
+  };
+
   const handleModalClick = (e: React.MouseEvent<HTMLDivElement>) => {
     e.stopPropagation();
   };
@@ -633,6 +658,20 @@ export default function ChatSection({ receiverUuid, conversationUuid }: ChatSect
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => openCall("voice")}
+            className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+            title="Voice call"
+          >
+            <Phone className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+          </button>
+          <button
+            onClick={() => openCall("video")}
+            className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+            title="Video call"
+          >
+            <Video className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+          </button>
           {isGroupChat && (
             <button
               onClick={() => setShowGroupMembersModal(true)}
