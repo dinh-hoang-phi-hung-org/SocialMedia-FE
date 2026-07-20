@@ -31,6 +31,7 @@ jobs:
             NEXT_PUBLIC_URL_API_AI=${{ secrets.NEXT_PUBLIC_URL_API_AI }}
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
             NEXT_PUBLIC_IMAGE_SOURCE=${{ secrets.NEXT_PUBLIC_IMAGE_SOURCE }}
+            NEXT_PUBLIC_LIVEKIT_URL=${{ secrets.NEXT_PUBLIC_LIVEKIT_URL }}
           tags: |
             ${{ secrets.DOCKER_IMAGE }}
 
