@@ -33,6 +33,8 @@
     "ended": "Call ended",
     "cannot-start": "Cannot start call",
     "end": "End",
+    "microphone": "Microphone",
+    "camera": "Camera",
     "accept": "Accept",
     "decline": "Decline",
     "back": "Back",

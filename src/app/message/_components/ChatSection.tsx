@@ -612,6 +612,7 @@ export default function ChatSection({ receiverUuid, conversationUuid, onBack }: 
       mode,
       group: String(Boolean(conversation?.isGroupChat)),
       name: conversation?.conversationTitle || t("message:call.title"),
+      avatar: conversation?.conversationUrl || "",
     });
     const callUrl = `/call/${encodeURIComponent(roomUuid)}?${query.toString()}`;
     window.open(callUrl, "_blank", "noopener,noreferrer");

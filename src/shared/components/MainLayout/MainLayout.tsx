@@ -46,6 +46,7 @@ type IncomingCall = {
   callerName?: string;
   conversationTitle?: string;
   isGroupCall?: boolean;
+  callerAvatarUrl?: string;
 };
 
 export const useSidebarState = (): SidebarStateContextType => {
@@ -261,6 +262,7 @@ const MainLayoutWrapper = ({ children }: MainLayoutProps) => {
       mode: incomingCall.callType,
       group: String(Boolean(incomingCall.isGroupCall)),
       name: incomingCall.callerName || t("message:call.title"),
+      avatar: incomingCall.callerAvatarUrl || "",
     });
     const callUrl = `/call/${encodeURIComponent(incomingCall.roomName || incomingCall.conversationUuid)}?${query.toString()}`;
     window.open(callUrl, "_blank", "noopener,noreferrer");

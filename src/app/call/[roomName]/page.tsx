@@ -9,8 +9,9 @@ import {
   TrackToggle,
   useTracks,
 } from "@livekit/components-react";
-import { Loader2, Mic, Phone, PhoneOff, Video } from "lucide-react";
+import { Loader2, Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from "lucide-react";
 import { Track } from "livekit-client";
+import Image from "next/image";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TypeTransfer } from "@/shared/constants/type-transfer";
@@ -27,49 +28,72 @@ type CallTokenState = {
 type CallStatus = "ringing" | "connecting" | "active" | "ended";
 
 function ConnectedCallControls({ leaveCall, isVideoCall }: { leaveCall: () => void; isVideoCall: boolean }) {
+  const { t } = useTranslation();
   const cameraTracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }], {
     onlySubscribed: false,
   });
+  const videoGridClass = cameraTracks.length <= 1 ? "grid-cols-1" : "grid-cols-2";
 
   return (
     <>
       <RoomAudioRenderer />
 
       {isVideoCall && cameraTracks.length > 0 && (
-        <div className="relative z-10 grid w-full max-w-4xl grid-cols-1 gap-3 px-2 md:grid-cols-2">
-          {cameraTracks.slice(0, 4).map((trackRef) => (
-            <div key={trackRef.participant.identity} className="aspect-video overflow-hidden rounded-lg bg-black/40">
-              <ParticipantTile trackRef={trackRef} className="h-full w-full [&_video]:h-full [&_video]:w-full [&_video]:object-cover" />
+        <div className={`absolute inset-0 grid gap-1 bg-zinc-950 p-1 ${videoGridClass}`}>
+          {cameraTracks.slice(0, 6).map((trackRef) => (
+            <div key={trackRef.participant.identity} className="min-h-0 min-w-0 overflow-hidden bg-zinc-900">
+              <ParticipantTile
+                trackRef={trackRef}
+                className="h-full w-full border-0 bg-zinc-900 [&_video]:h-full [&_video]:w-full [&_video]:object-cover"
+              />
             </div>
           ))}
         </div>
       )}
 
-      <div className="relative z-10 flex w-full max-w-xs items-center justify-center gap-8">
-        <TrackToggle
-          source={Track.Source.Microphone}
-          showIcon={false}
-          initialState
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition hover:bg-white/20 data-[lk-enabled=false]:bg-white/5 data-[lk-enabled=false]:text-white/50"
-        >
-          <Mic className="h-6 w-6" />
-        </TrackToggle>
-        <button
-          onClick={leaveCall}
-          className="flex h-16 w-16 items-center justify-center rounded-full bg-red-500 text-white shadow-lg transition hover:bg-red-600"
-        >
-          <PhoneOff className="h-7 w-7" />
-        </button>
-        {isVideoCall && (
-          <TrackToggle
-            source={Track.Source.Camera}
-            showIcon={false}
-            initialState
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur transition hover:bg-white/20 data-[lk-enabled=false]:bg-white/5 data-[lk-enabled=false]:text-white/50"
-          >
-            <Video className="h-6 w-6" />
-          </TrackToggle>
-        )}
+      <div className="absolute inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-8">
+        <div className="flex min-h-24 items-start justify-center gap-4 rounded-lg border border-white/10 bg-zinc-900/85 px-5 py-4 shadow-2xl backdrop-blur-xl sm:gap-7 sm:px-7">
+          <div className="flex w-14 flex-col items-center gap-2">
+            <TrackToggle
+              source={Track.Source.Microphone}
+              showIcon={false}
+              initialState
+              aria-label={t("message:call.microphone")}
+              className="group flex h-12 w-12 items-center justify-center rounded-full border-0 bg-white/15 p-0 text-white transition hover:bg-white/25 data-[lk-enabled=false]:bg-white data-[lk-enabled=false]:text-zinc-950 sm:h-14 sm:w-14"
+            >
+              <Mic className="h-5 w-5 group-data-[lk-enabled=false]:hidden sm:h-6 sm:w-6" />
+              <MicOff className="hidden h-5 w-5 group-data-[lk-enabled=false]:block sm:h-6 sm:w-6" />
+            </TrackToggle>
+            <span className="text-[11px] text-white/75">{t("message:call.microphone")}</span>
+          </div>
+
+          {isVideoCall && (
+            <div className="flex w-14 flex-col items-center gap-2">
+              <TrackToggle
+                source={Track.Source.Camera}
+                showIcon={false}
+                initialState
+                aria-label={t("message:call.camera")}
+                className="group flex h-12 w-12 items-center justify-center rounded-full border-0 bg-white/15 p-0 text-white transition hover:bg-white/25 data-[lk-enabled=false]:bg-white data-[lk-enabled=false]:text-zinc-950 sm:h-14 sm:w-14"
+              >
+                <Video className="h-5 w-5 group-data-[lk-enabled=false]:hidden sm:h-6 sm:w-6" />
+                <VideoOff className="hidden h-5 w-5 group-data-[lk-enabled=false]:block sm:h-6 sm:w-6" />
+              </TrackToggle>
+              <span className="text-[11px] text-white/75">{t("message:call.camera")}</span>
+            </div>
+          )}
+
+          <div className="flex w-14 flex-col items-center gap-2">
+            <button
+              onClick={leaveCall}
+              aria-label={t("message:call.end")}
+              className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500 text-white shadow-lg transition hover:bg-red-600 sm:h-14 sm:w-14"
+            >
+              <PhoneOff className="h-5 w-5 sm:h-6 sm:w-6" />
+            </button>
+            <span className="text-[11px] text-white/75">{t("message:call.end")}</span>
+          </div>
+        </div>
       </div>
     </>
   );
@@ -96,6 +120,7 @@ export default function CallPage() {
   const callType = searchParams.get("mode") === "video" ? "video" : "voice";
   const isVideoCall = callType === "video";
   const displayName = searchParams.get("name") || t("message:call.title");
+  const avatarUrl = searchParams.get("avatar") || "/assets/images/sample-avatar.png";
 
   const closeCallWindow = useCallback(() => {
     window.close();
@@ -245,9 +270,15 @@ export default function CallPage() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-950 px-4 text-white">
-        <p className="text-sm text-red-200">{error}</p>
-        <Button onClick={leaveCall} variant="outline" className="border-white/30 bg-white/10 text-white">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-5 bg-zinc-950 px-6 text-center text-white">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-red-500/15 text-red-300">
+          <PhoneOff className="h-7 w-7" />
+        </div>
+        <div>
+          <h1 className="text-lg font-semibold">{t("message:call.cannot-start")}</h1>
+          <p className="mt-2 max-w-md text-sm text-zinc-400">{error}</p>
+        </div>
+        <Button onClick={leaveCall} className="bg-white text-zinc-950 hover:bg-zinc-200">
           <PhoneOff className="h-4 w-4" />
           {t("message:call.end")}
         </Button>
@@ -256,21 +287,49 @@ export default function CallPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-between overflow-hidden bg-zinc-950 px-6 py-10 text-white">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,#52525b_0%,#18181b_42%,#09090b_100%)]" />
-
-      <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 text-center">
-        <div className="flex h-32 w-32 items-center justify-center rounded-full bg-zinc-800 shadow-2xl ring-1 ring-white/10">
-          <Phone className="h-14 w-14 text-white" />
+    <main className="relative h-[100dvh] min-h-[32rem] overflow-hidden bg-zinc-950 text-white">
+      {!isVideoCall && (
+        <div className="absolute inset-0">
+          <Image
+            src={avatarUrl}
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="scale-110 object-cover opacity-25 blur-3xl"
+          />
+          <div className="absolute inset-0 bg-zinc-950/70" />
         </div>
-        <div>
-          <h1 className="max-w-xs truncate text-2xl font-semibold">{displayName}</h1>
-          <p className="mt-2 flex items-center justify-center gap-2 text-sm text-zinc-300">
-            {callStatus === "connecting" && <Loader2 className="h-4 w-4 animate-spin" />}
+      )}
+
+      <header className="absolute inset-x-0 top-0 z-30 flex items-center px-4 py-4 sm:px-6 sm:py-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 backdrop-blur-md">
+            {isVideoCall ? <Video className="h-5 w-5" /> : <Phone className="h-5 w-5" />}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{displayName}</p>
+            <p className="text-xs text-white/60">
+              {isVideoCall ? t("message:call.video-call") : t("message:call.voice-call")}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {(!isVideoCall || !callToken) && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-6 pb-28 text-center sm:pb-32">
+          <div className="relative h-36 w-36 overflow-hidden rounded-full bg-zinc-800 shadow-2xl ring-4 ring-white/10 sm:h-44 sm:w-44">
+            <Image src={avatarUrl} alt={displayName} fill priority sizes="176px" className="object-cover" />
+          </div>
+          <h1 className="mt-6 max-w-[min(24rem,90vw)] truncate text-2xl font-semibold sm:text-3xl">{displayName}</h1>
+          <p className="mt-3 flex min-h-6 items-center justify-center gap-2 text-sm text-white/65">
+            {(callStatus === "ringing" || (callStatus === "active" && !callToken)) && (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            )}
             {statusText}
           </p>
         </div>
-      </div>
+      )}
 
       {callToken ? (
         <LiveKitRoom
@@ -279,29 +338,41 @@ export default function CallPage() {
           token={callToken.token}
           serverUrl={callToken.serverUrl}
           data-lk-theme="default"
-          className="contents"
+          className="absolute inset-0"
           onDisconnected={leaveCall}
         >
           <ConnectedCallControls leaveCall={leaveCall} isVideoCall={isVideoCall} />
         </LiveKitRoom>
       ) : (
-        <div className="relative z-10 flex w-full max-w-xs items-center justify-center gap-8">
-          <button className="flex h-14 w-14 items-center justify-center rounded-full bg-white/5 text-white/40 backdrop-blur">
-            <Mic className="h-6 w-6" />
-          </button>
-          <button
-            onClick={leaveCall}
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-red-500 text-white shadow-lg transition hover:bg-red-600"
-          >
-            <PhoneOff className="h-7 w-7" />
-          </button>
-          {isVideoCall && (
-            <button className="flex h-14 w-14 items-center justify-center rounded-full bg-white/5 text-white/40 backdrop-blur">
-              <Video className="h-6 w-6" />
-            </button>
-          )}
+        <div className="absolute inset-x-0 bottom-0 z-20 flex justify-center px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-8">
+          <div className="flex min-h-24 items-start justify-center gap-4 rounded-lg border border-white/10 bg-zinc-900/80 px-5 py-4 shadow-2xl backdrop-blur-xl sm:gap-7 sm:px-7">
+            <div className="flex w-14 flex-col items-center gap-2">
+              <button disabled className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white/40 sm:h-14 sm:w-14">
+                <Mic className="h-5 w-5 sm:h-6 sm:w-6" />
+              </button>
+              <span className="text-[11px] text-white/45">{t("message:call.microphone")}</span>
+            </div>
+            {isVideoCall && (
+              <div className="flex w-14 flex-col items-center gap-2">
+                <button disabled className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white/40 sm:h-14 sm:w-14">
+                  <Video className="h-5 w-5 sm:h-6 sm:w-6" />
+                </button>
+                <span className="text-[11px] text-white/45">{t("message:call.camera")}</span>
+              </div>
+            )}
+            <div className="flex w-14 flex-col items-center gap-2">
+              <button
+                onClick={leaveCall}
+                aria-label={t("message:call.end")}
+                className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500 text-white shadow-lg transition hover:bg-red-600 sm:h-14 sm:w-14"
+              >
+                <PhoneOff className="h-5 w-5 sm:h-6 sm:w-6" />
+              </button>
+              <span className="text-[11px] text-white/75">{t("message:call.end")}</span>
+            </div>
+          </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }
