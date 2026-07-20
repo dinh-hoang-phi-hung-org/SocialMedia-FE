@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import Image from "next/image";
-import { Send, Image as ImageIcon, Smile, MoreVertical, X, Users as UsersIcon, Phone, Video } from "lucide-react";
+import { ArrowLeft, Send, Image as ImageIcon, Smile, MoreVertical, X, Users as UsersIcon, Phone, Video } from "lucide-react";
 import { TMessage } from "@/shared/types/common-type/message-type";
 import { TypeTransfer } from "@/shared/constants/type-transfer";
 import { TConversation } from "@/shared/types/common-type/conversation-type";
@@ -23,10 +23,12 @@ import { useTranslation } from "react-i18next";
 import EmojiPicker, { EmojiClickData, SuggestionMode } from "emoji-picker-react";
 import { Theme } from "emoji-picker-react";
 import GroupMembersModal from "./GroupMembersModal";
+import type { TFunction } from "i18next";
 
 interface ChatSectionProps {
   receiverUuid?: string;
   conversationUuid?: string;
+  onBack?: () => void;
 }
 
 const emojiRegex = /(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u;
@@ -102,7 +104,24 @@ const TimeSeparator = ({ timestamp }: { timestamp: string }) => {
   );
 };
 
-export default function ChatSection({ receiverUuid, conversationUuid }: ChatSectionProps) {
+const formatCallDuration = (durationSeconds: number | undefined, t: TFunction) => {
+  const safeDuration = durationSeconds || 0;
+  const minutes = Math.floor(safeDuration / 60);
+  const seconds = safeDuration % 60;
+
+  if (minutes === 0) {
+    return t("message:call.second", { count: seconds });
+  }
+
+  return [
+    t("message:call.minute", { count: minutes }),
+    seconds > 0 ? t("message:call.second", { count: seconds }) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+};
+
+export default function ChatSection({ receiverUuid, conversationUuid, onBack }: ChatSectionProps) {
   const { t } = useTranslation();
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<TMessage[]>([]);
@@ -578,7 +597,7 @@ export default function ChatSection({ receiverUuid, conversationUuid }: ChatSect
     setShowEmojiPicker(!showEmojiPicker);
   };
 
-  const openCall = (mode: "voice" | "video") => {
+  const openCall = (mode: "voice" | "video" = "voice") => {
     const roomUuid = conversation?.conversationUuid || conversationUuid;
     if (!roomUuid) {
       toast.error({
@@ -588,18 +607,13 @@ export default function ChatSection({ receiverUuid, conversationUuid }: ChatSect
       return;
     }
 
-    if (socket && isConnected) {
-      socket.emit("call:start", {
-        conversationUuid: roomUuid,
-        roomName: roomUuid,
-        callType: mode,
-        callerUuid: authProvider.getUserUuid(),
-        callerName: authProvider.getUsername() || "Unknown User",
-        conversationTitle: conversation?.conversationTitle,
-      });
-    }
-
-    const callUrl = `/call/${encodeURIComponent(roomUuid)}?mode=${mode}`;
+    const query = new URLSearchParams({
+      role: "caller",
+      mode,
+      group: String(Boolean(conversation?.isGroupChat)),
+      name: conversation?.conversationTitle || t("message:call.title"),
+    });
+    const callUrl = `/call/${encodeURIComponent(roomUuid)}?${query.toString()}`;
     window.open(callUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -633,62 +647,74 @@ export default function ChatSection({ receiverUuid, conversationUuid }: ChatSect
   const isGroupChat = conversation?.conversationTitle && !receiverUuid;
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex h-full min-w-0 flex-col">
       {/* Chat header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-sm">
-        <div className="flex items-center gap-3 flex-1">
-          <div className="relative">
+      <div className="flex min-h-16 items-center justify-between gap-1 border-b border-gray-200 bg-white px-2 py-2 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:gap-2 sm:px-4 sm:py-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 lg:hidden"
+              title={t("message:call.back")}
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+          )}
+          <div className="relative shrink-0">
             <Image
               src={
                 conversation?.conversationUrl ||
                 (conversation?.isGroupChat ? "/assets/images/sample-group.png" : "/assets/images/sample-avatar.png")
               }
               alt={conversation?.conversationTitle || ""}
-              width={40}
-              height={40}
-              className="rounded-full object-cover w-10 h-10"
+              width={36}
+              height={36}
+              className="h-9 w-9 rounded-full object-cover sm:h-10 sm:w-10"
             />
           </div>
-          <div>
-            <div className="flex items-center gap-1">
-              <h2 className="font-medium">{conversation?.conversationTitle}</h2>
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-1">
+              <h2 className="truncate text-sm font-medium sm:text-base">{conversation?.conversationTitle}</h2>
             </div>
             {isTyping && <p className="text-xs text-gray-500 dark:text-gray-400">Typing...</p>}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-0 sm:gap-1">
           <button
             onClick={() => openCall("voice")}
-            className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-            title="Voice call"
+            className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+            title={t("message:call.voice-call")}
           >
             <Phone className="h-5 w-5 text-gray-600 dark:text-gray-300" />
           </button>
           <button
             onClick={() => openCall("video")}
-            className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-            title="Video call"
+            className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
+            title={t("message:call.video-call")}
           >
             <Video className="h-5 w-5 text-gray-600 dark:text-gray-300" />
           </button>
           {isGroupChat && (
             <button
               onClick={() => setShowGroupMembersModal(true)}
-              className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+              className="flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-gray-100 dark:hover:bg-gray-700"
               title="View group members"
             >
               <UsersIcon className="h-5 w-5 text-gray-600 dark:text-gray-300" />
             </button>
           )}
-          <button className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+          <button className="hidden h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 sm:flex">
             <MoreVertical className="h-5 w-5 text-gray-600 dark:text-gray-300" />
           </button>
         </div>
       </div>
 
       {/* Messages area */}
-      <div ref={messagesContainerRef} className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div
+        ref={messagesContainerRef}
+        className="flex-1 space-y-3 overflow-y-auto px-4 py-3 sm:space-y-4 sm:px-6 sm:py-4"
+      >
         {/* Scroll up indicator */}
         {hasMore && !isLoading && (
           <div className="flex justify-center py-2 opacity-60 hover:opacity-100 transition-opacity">
@@ -732,7 +758,7 @@ export default function ChatSection({ receiverUuid, conversationUuid }: ChatSect
                       />
                     </div>
                   )}
-                  <div className="flex flex-col" style={{ maxWidth: "70%" }}>
+                  <div className="flex max-w-[85%] flex-col sm:max-w-[75%]">
                     {/* Images container - separate from the text message */}
                     {msg.mediaUrl && msg.mediaUrl.images && msg.mediaUrl.images.length > 0 && (
                       <div className={`mb-2 ${msg.isMyMessage ? "self-end" : "self-start"}`}>
@@ -789,14 +815,52 @@ export default function ChatSection({ receiverUuid, conversationUuid }: ChatSect
                   </div>
                 </div>
               ) : (
-                <div className="flex justify-center">
-                  <LabelShadcn
-                    text={msg.content}
-                    splitAndTranslate
-                    translate
-                    className="p-3 rounded-lg bg-transparent text-primary-purple text-sm"
-                  />
-                </div>
+                <>
+                  {msg.mediaUrl?.callLogUuid ? (
+                    <div className={`flex ${msg.isMyMessage ? "justify-end" : "justify-start"}`}>
+                      <div className="w-[178px] max-w-full rounded-lg bg-gray-100 p-3 shadow-sm dark:bg-gray-800">
+                        <div className="flex items-center gap-2">
+                          <div
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                              msg.mediaUrl.status === "missed" || msg.mediaUrl.status === "declined"
+                                ? "bg-red-500 text-white"
+                                : "bg-gray-200 text-black dark:bg-gray-700 dark:text-white"
+                            }`}
+                          >
+                            <Phone className="h-5 w-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold leading-4 text-gray-900 dark:text-gray-100">
+                              {msg.mediaUrl.status === "missed" || msg.mediaUrl.status === "declined"
+                                ? t("message:call.missed-call")
+                                : t("message:call.title")}
+                            </p>
+                            {msg.mediaUrl.status !== "missed" && msg.mediaUrl.status !== "declined" && (
+                              <p className="text-xs text-gray-500 dark:text-gray-400">
+                                {formatCallDuration(msg.mediaUrl.durationSeconds, t)}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => openCall(msg.mediaUrl.callType === "video" ? "video" : "voice")}
+                          className="mt-3 h-9 w-full rounded-md bg-gray-200 text-sm font-semibold text-gray-900 transition-colors hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
+                        >
+                          {t("message:call.call-again")}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex justify-center">
+                      <LabelShadcn
+                        text={msg.content}
+                        splitAndTranslate
+                        translate
+                        className="p-3 rounded-lg bg-transparent text-primary-purple text-sm"
+                      />
+                    </div>
+                  )}
+                </>
               )}
             </div>
           );
@@ -805,7 +869,7 @@ export default function ChatSection({ receiverUuid, conversationUuid }: ChatSect
       </div>
 
       {/* Message input */}
-      <div className="border-t border-gray-200 dark:border-gray-800 p-4">
+      <div className="border-t border-gray-200 px-4 py-2 dark:border-gray-800 sm:px-6 sm:py-4">
         {/* Image previews */}
         {imagePreviewUrls.length > 0 && (
           <div className="flex flex-wrap gap-3 mb-3 p-3 bg-gradient-to-r from-gray-50 to-white dark:from-gray-800 dark:to-gray-750 rounded-2xl border border-gray-200/50 dark:border-gray-700/50 shadow-lg">
@@ -832,7 +896,7 @@ export default function ChatSection({ receiverUuid, conversationUuid }: ChatSect
           </div>
         )}
 
-        <div className="relative flex items-center bg-gradient-to-r from-white to-gray-50 rounded-3xl p-2 border border-gray-200/70 shadow-xl shadow-gray-200/30 hover:shadow-2xl hover:shadow-gray-200/40 dark:hover:shadow-gray-900/40 transition-all duration-300 backdrop-blur-sm">
+        <div className="relative flex min-w-0 items-center rounded-3xl border border-gray-200/70 bg-gradient-to-r from-white to-gray-50 p-1.5 shadow-xl shadow-gray-200/30 transition-all duration-300 hover:shadow-2xl hover:shadow-gray-200/40 dark:hover:shadow-gray-900/40 sm:p-2">
           <button
             className="p-2.5 rounded-full hover:bg-gray-200/80 dark:hover:bg-gray-700/80 transition-all duration-200 hover:scale-110"
             onClick={toggleEmojiPicker}
@@ -842,14 +906,14 @@ export default function ChatSection({ receiverUuid, conversationUuid }: ChatSect
           {emojiPickerComponent}
 
           <textarea
-            className="flex-1 bg-transparent border-none focus:ring-0 focus:border-none focus:outline-none resize-none max-h-32 text-gray-800 dark:text-gray-200 placeholder-gray-500 dark:placeholder-gray-400 px-3 py-2 font-medium"
+            className="max-h-32 min-w-0 flex-1 resize-none border-none bg-transparent px-1 py-2 font-medium text-gray-800 placeholder-gray-500 focus:border-none focus:outline-none focus:ring-0 dark:text-gray-200 dark:placeholder-gray-400 sm:px-3"
             placeholder={t("message:text.message")}
             rows={1}
             value={message}
             onChange={handleTyping}
             onKeyDown={handleKeyDown}
           />
-          <div className="flex gap-2">
+          <div className="flex shrink-0 gap-0 sm:gap-2">
             {/* {/* <button className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700">
               <Paperclip className="h-5 w-5 text-gray-600 dark:text-gray-300" />
             </button> */}

@@ -14,12 +14,29 @@ import LabelShadcn from "@/shared/components/ui/LabelShadcn";
 import { authProvider } from "@/shared/utils/middleware/auth-provider";
 import CreateGroupModal from "./CreateGroupModal";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 
 interface PeopleListProps {
   selectedConversation: { conversationUuid?: string; userId?: string };
   onSelectUser: (conversationUuid?: string, userId?: string) => void;
   conversations?: TConversation[]; // Make this optional
 }
+
+const getCallPreview = (conversation: TConversation, t: TFunction) => {
+  const call = conversation.lastMessage?.mediaUrl;
+  if (!call?.callLogUuid) return null;
+  if (call.status === "missed" || call.status === "declined") return t("message:call.missed-call");
+
+  const duration = call.durationSeconds || 0;
+  const minutes = Math.floor(duration / 60);
+  const seconds = duration % 60;
+  const parts = [
+    minutes > 0 ? t("message:call.minute", { count: minutes }) : "",
+    seconds > 0 || minutes === 0 ? t("message:call.second", { count: seconds }) : "",
+  ].filter(Boolean);
+
+  return t("message:call.preview", { duration: parts.join(" ") });
+};
 
 export default function PeopleList({
   selectedConversation,
@@ -172,18 +189,19 @@ export default function PeopleList({
 
   return (
     <div className="flex flex-col h-full">
-      <div className="p-4 border-b border-gray-200 dark:border-gray-800">
-        <div className="flex md:flex-col lg:flex-row md:items-start md:gap-2 items-center justify-between mb-4">
-          <LabelShadcn text="message:title.messages" translate className="text-xl font-bold" />
+      <div className="border-b border-gray-200 px-4 py-3 dark:border-gray-800 sm:px-5 sm:py-4">
+        <div className="mb-3 flex items-center justify-between gap-3 sm:mb-4">
+          <LabelShadcn text="message:title.messages" translate className="min-w-0 truncate text-xl font-bold" />
           <button
             onClick={() => setIsCreateGroupModalOpen(true)}
-            className="flex items-center justify-center gap-2 px-3 py-2 bg-primary-purple text-white rounded-lg hover:bg-primary-purple-dark transition-colors text-sm md:w-full lg:w-auto"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary-purple text-white transition-colors hover:bg-primary-purple-dark 2xl:w-auto 2xl:px-3"
+            title={t("message:group.create-group")}
           >
-            <MdGroupAdd className="h-4 w-4" />
+            <MdGroupAdd className="h-5 w-5" />
             <LabelShadcn
               text="message:group.create-group"
               translate
-              className="text-white text-sm hidden md:block lg:hidden xl:block"
+              className="hidden text-sm text-white 2xl:block"
             />
           </button>
         </div>
@@ -191,7 +209,7 @@ export default function PeopleList({
           <input
             type="text"
             placeholder={t("common:text.search-users")}
-            className="w-full p-2 pl-10 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 focus:outline-none md:text-sm"
+            className="h-10 w-full rounded-md bg-gray-100 p-2 pl-10 text-sm text-gray-800 focus:outline-none dark:bg-gray-800 dark:text-gray-200"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -264,7 +282,7 @@ export default function PeopleList({
         {conversations?.map((conversation) => (
           <div
             key={conversation.conversationUuid}
-            className={`flex items-center gap-3 p-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors 
+            className={`flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-gray-100 dark:hover:bg-gray-800 sm:px-5 sm:py-4
               ${conversation.isGroupChat ? (selectedConversation.conversationUuid === conversation.conversationUuid ? "bg-gray-100 dark:bg-gray-800" : "") : selectedConversation.userId === conversation.user.uuid ? "bg-gray-100 dark:bg-gray-800" : ""}
               `}
             onClick={() => {
@@ -319,9 +337,9 @@ export default function PeopleList({
             </div>
 
             <div className="flex-1 min-w-0">
-              <div className="flex justify-between items-center">
-                <div className="flex items-center gap-2">
-                  <h3 className="font-medium text-gray-900 dark:text-gray-100 truncate">
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <h3 className="truncate font-medium text-gray-900 dark:text-gray-100">
                     {conversation.isGroupChat ? conversation.conversationTitle : conversation.user.username}
                   </h3>
                   {conversation.lastMessage &&
@@ -334,21 +352,19 @@ export default function PeopleList({
                     )}
                 </div>
 
-                <div className="hidden xl:block">
-                  {conversation.lastMessage && (
-                    <TimeAgo
-                      timestamp={conversation.lastMessage.createdAt}
-                      className="text-xs text-gray-500 dark:text-gray-400"
-                    />
-                  )}
-                </div>
+                {conversation.lastMessage && (
+                  <TimeAgo
+                    timestamp={conversation.lastMessage.createdAt}
+                    className="shrink-0 whitespace-nowrap text-xs text-gray-500 dark:text-gray-400"
+                  />
+                )}
               </div>
               {conversation.lastMessage && (
                 <LabelShadcn
-                  text={conversation.lastMessage.content}
+                  text={getCallPreview(conversation, t) || conversation.lastMessage.content}
                   splitAndTranslate
                   translate
-                  className={`text-sm truncate ${
+                  className={`block truncate text-sm ${
                     conversation.lastMessage.isMyMessage
                       ? "text-gray-500 dark:text-gray-400 font-normal"
                       : (
