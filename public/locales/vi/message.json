@@ -21,6 +21,33 @@
   "text": {
     "message": "Nhắn tin ..."
   },
+  "call": {
+    "title": "Cuộc gọi",
+    "voice-call": "Cuộc gọi thoại",
+    "video-call": "Cuộc gọi video",
+    "incoming-call": "Cuộc gọi đến",
+    "missed-call": "Cuộc gọi nhỡ",
+    "call-again": "Gọi lại",
+    "ringing": "Đang gọi...",
+    "connecting": "Đang kết nối...",
+    "ended": "Cuộc gọi đã kết thúc",
+    "cannot-start": "Không thể bắt đầu cuộc gọi",
+    "end": "Kết thúc",
+    "microphone": "Micrô",
+    "camera": "Camera",
+    "accept": "Nhận",
+    "decline": "Từ chối",
+    "back": "Quay lại",
+    "unknown-user": "Người dùng không xác định",
+    "recipient": "Người nhận",
+    "declined-title": "Cuộc gọi bị từ chối",
+    "declined-description": "{{name}} đã từ chối cuộc gọi.",
+    "minute_one": "{{count}} phút",
+    "minute_other": "{{count}} phút",
+    "second_one": "{{count}} giây",
+    "second_other": "{{count}} giây",
+    "preview": "Cuộc gọi - {{duration}}"
+  },
   "message": {
     "group-created": "Nhóm đã được tạo thành công!",
     "group-created-failed": "Lỗi khi tạo nhóm",

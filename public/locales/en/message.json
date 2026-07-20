@@ -21,6 +21,33 @@
   "text": {
     "message": "Message ..."
   },
+  "call": {
+    "title": "Call",
+    "voice-call": "Voice call",
+    "video-call": "Video call",
+    "incoming-call": "Incoming call",
+    "missed-call": "Missed call",
+    "call-again": "Call again",
+    "ringing": "Calling...",
+    "connecting": "Connecting...",
+    "ended": "Call ended",
+    "cannot-start": "Cannot start call",
+    "end": "End",
+    "microphone": "Microphone",
+    "camera": "Camera",
+    "accept": "Accept",
+    "decline": "Decline",
+    "back": "Back",
+    "unknown-user": "Unknown user",
+    "recipient": "Recipient",
+    "declined-title": "Call declined",
+    "declined-description": "{{name}} declined the call.",
+    "minute_one": "{{count}} minute",
+    "minute_other": "{{count}} minutes",
+    "second_one": "{{count}} second",
+    "second_other": "{{count}} seconds",
+    "preview": "Call - {{duration}}"
+  },
   "message": {
     "group-created": "Group created successfully!",
     "group-created-failed": "Failed to create group",

@@ -14,6 +14,8 @@ import { TReactionCreate } from "@/shared/types/common-type/reaction-type";
 import { reactionService } from "@/app/_reaction/_services/reaction-services";
 import { analystService } from "@/app/_analytics/analytics-services";
 import { notificationService } from "@/app/_notification/_services/notification-services";
+import { callService } from "@/app/call/_services/call-services";
+import { LiveKitTokenRequest } from "@/shared/types/common-type/call-type";
 
 const createAuthTypeTransferEntry = (entry: TypeTransferEntry): TransferType => {
   return {
@@ -169,6 +171,15 @@ const createNotificationTypeTransferEntry = (entry: TypeTransferEntry): Transfer
     },
   };
 };
+
+const createCallTypeTransferEntry = (entry: TypeTransferEntry): TransferType => {
+  return {
+    repository: entry.repository,
+    otherAPIs: {
+      createLiveKitToken: (data: LiveKitTokenRequest) => entry.repository.createLiveKitToken(data),
+    },
+  };
+};
 export const TypeTransfer: Record<string, TransferType> = {
   Auth: createAuthTypeTransferEntry({
     repository: autherizeService,
@@ -202,5 +213,8 @@ export const TypeTransfer: Record<string, TransferType> = {
   } as TypeTransferEntry),
   Notification: createNotificationTypeTransferEntry({
     repository: notificationService,
+  } as TypeTransferEntry),
+  Call: createCallTypeTransferEntry({
+    repository: callService,
   } as TypeTransferEntry),
 };

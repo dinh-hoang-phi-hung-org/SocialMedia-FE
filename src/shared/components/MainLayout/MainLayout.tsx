@@ -16,6 +16,9 @@ import Search from "../BaseLayouts/Search/Search";
 import Loading from "../BaseLayouts/Loading/Loading";
 import Notification from "../BaseLayouts/Notification/Notification";
 import { TNotification } from "@/shared/types/common-type/notification-type";
+import { Phone, PhoneOff } from "lucide-react";
+import { TConversation } from "@/shared/types/common-type/conversation-type";
+import { useTranslation } from "react-i18next";
 
 export const SIDEBAR_STATE_KEY = "sidebar_expanded";
 
@@ -35,6 +38,17 @@ interface SidebarStateContextType {
 
 const SidebarStateContext = React.createContext<SidebarStateContextType | undefined>(undefined);
 
+type IncomingCall = {
+  conversationUuid: string;
+  roomName: string;
+  callType: "voice" | "video";
+  callerUuid: string;
+  callerName?: string;
+  conversationTitle?: string;
+  isGroupCall?: boolean;
+  callerAvatarUrl?: string;
+};
+
 export const useSidebarState = (): SidebarStateContextType => {
   const context = React.useContext(SidebarStateContext);
   if (context === undefined) {
@@ -44,6 +58,7 @@ export const useSidebarState = (): SidebarStateContextType => {
 };
 
 const MainLayoutWrapper = ({ children }: MainLayoutProps) => {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState(() => {
     if (typeof window !== "undefined") {
       const savedState = localStorage.getItem(SIDEBAR_STATE_KEY);
@@ -55,6 +70,7 @@ const MainLayoutWrapper = ({ children }: MainLayoutProps) => {
   const [isSearchActive, setIsSearchActive] = useState(false);
   const [isNotificationActive, setIsNotificationActive] = useState(false);
   const [notifications, setNotifications] = useState<TNotification[]>([]);
+  const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
   const { socket, isConnected } = useSocket();
 
   const unreadCount = notifications.filter((notification) => !notification.isRead).length;
@@ -109,10 +125,31 @@ const MainLayoutWrapper = ({ children }: MainLayoutProps) => {
   useEffect(() => {
     if (socket && isConnected) {
       const userUuid = authProvider.getUserUuid();
+      const joinedConversationRooms = new Set<string>();
 
       if (userUuid) {
         socket.emit("authenticate", userUuid);
         socket.emit("joinNotifications", userUuid);
+
+        const joinConversationRooms = async () => {
+          try {
+            const response = await TypeTransfer["Message"]?.otherAPIs?.getConversations({
+              page: 1,
+              limit: 100,
+            });
+
+            response?.payload?.data?.forEach((conversation: TConversation) => {
+              if (conversation.conversationUuid) {
+                joinedConversationRooms.add(conversation.conversationUuid);
+                socket.emit("joinRoom", { conversationId: conversation.conversationUuid });
+              }
+            });
+          } catch (error) {
+            console.error("Error joining conversation rooms:", error);
+          }
+        };
+
+        joinConversationRooms();
       } else {
         toast.error({
           title: "common:notification.error",
@@ -127,6 +164,31 @@ const MainLayoutWrapper = ({ children }: MainLayoutProps) => {
         });
 
         addNotification(notification);
+      });
+
+      socket.on("call:incoming", (call: IncomingCall) => {
+        if (call.callerUuid === authProvider.getUserUuid()) {
+          return;
+        }
+        setIncomingCall(call);
+      });
+
+      socket.on("call:declined", (data: { declinedByName?: string; isGroupCall?: boolean }) => {
+        if (data.isGroupCall) return;
+        toast.info({
+          title: t("message:call.declined-title"),
+          description: t("message:call.declined-description", {
+            name: data.declinedByName || t("message:call.recipient"),
+          }),
+        });
+      });
+
+      socket.on("call:ended", () => {
+        setIncomingCall(null);
+      });
+
+      socket.on("call:missed", () => {
+        setIncomingCall(null);
       });
 
       socket.on("notification", (data) => {
@@ -163,8 +225,15 @@ const MainLayoutWrapper = ({ children }: MainLayoutProps) => {
         if (userUuid) {
           socket.emit("leaveNotifications", userUuid);
         }
+        joinedConversationRooms.forEach((conversationUuid) => {
+          socket.emit("leaveRoom", { conversationId: conversationUuid });
+        });
         socket.off("notification");
         socket.off("newNotification");
+        socket.off("call:incoming");
+        socket.off("call:declined");
+        socket.off("call:ended");
+        socket.off("call:missed");
         socket.off("testEvent");
         socket.off("removedFromGroup");
         socket.off("connect");
@@ -173,7 +242,45 @@ const MainLayoutWrapper = ({ children }: MainLayoutProps) => {
         socket.off("joinNotifications");
       };
     }
-  }, [socket, isConnected, addNotification]);
+  }, [socket, isConnected, addNotification, t]);
+
+  const acceptIncomingCall = () => {
+    if (!incomingCall) return;
+
+    if (socket) {
+      socket.emit("call:accept", {
+        conversationUuid: incomingCall.conversationUuid,
+        roomName: incomingCall.roomName,
+        acceptedByUuid: authProvider.getUserUuid(),
+        acceptedByName: authProvider.getUsername() || t("message:call.unknown-user"),
+        isGroupCall: incomingCall.isGroupCall,
+      });
+    }
+
+    const query = new URLSearchParams({
+      role: "receiver",
+      mode: incomingCall.callType,
+      group: String(Boolean(incomingCall.isGroupCall)),
+      name: incomingCall.callerName || t("message:call.title"),
+      avatar: incomingCall.callerAvatarUrl || "",
+    });
+    const callUrl = `/call/${encodeURIComponent(incomingCall.roomName || incomingCall.conversationUuid)}?${query.toString()}`;
+    window.open(callUrl, "_blank", "noopener,noreferrer");
+    setIncomingCall(null);
+  };
+
+  const declineIncomingCall = () => {
+    if (!incomingCall || !socket) return;
+
+    socket.emit("call:decline", {
+      conversationUuid: incomingCall.conversationUuid,
+      roomName: incomingCall.roomName,
+      declinedByUuid: authProvider.getUserUuid(),
+      declinedByName: authProvider.getUsername() || t("message:call.unknown-user"),
+      isGroupCall: incomingCall.isGroupCall,
+    });
+    setIncomingCall(null);
+  };
 
   return (
     <div className="relative min-h-screen w-full bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50">
@@ -221,6 +328,45 @@ const MainLayoutWrapper = ({ children }: MainLayoutProps) => {
           </LanguageProvider>
         </SidebarStateContext.Provider>
       </div>
+      {incomingCall && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4">
+          <div className="w-full max-w-sm rounded-lg bg-white p-5 shadow-2xl">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-purple text-white">
+                <Phone className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-base font-semibold text-gray-900">
+                  {incomingCall.callerName || t("message:call.unknown-user")}
+                </p>
+                <p className="truncate text-sm text-gray-500">
+                  {incomingCall.callType === "video"
+                    ? t("message:call.video-call")
+                    : t("message:call.voice-call")}
+                  {incomingCall.conversationTitle ? ` - ${incomingCall.conversationTitle}` : ""}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                onClick={declineIncomingCall}
+                className="flex h-10 flex-1 items-center justify-center gap-2 rounded-md bg-red-500 text-sm font-medium text-white transition-colors hover:bg-red-600"
+              >
+                <PhoneOff className="h-4 w-4" />
+                {t("message:call.decline")}
+              </button>
+              <button
+                onClick={acceptIncomingCall}
+                className="flex h-10 flex-1 items-center justify-center gap-2 rounded-md bg-emerald-500 text-sm font-medium text-white transition-colors hover:bg-emerald-600"
+              >
+                <Phone className="h-4 w-4" />
+                {t("message:call.accept")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

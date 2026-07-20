@@ -23,4 +23,9 @@ export type THistoryMessage = {
 interface MessageMedia {
   images: TMediaUrl[];
   videos: TMediaUrl[];
+  callLogUuid?: string;
+  roomName?: string;
+  callType?: "voice" | "video";
+  status?: "ringing" | "ongoing" | "ended" | "declined" | "missed";
+  durationSeconds?: number;
 }
